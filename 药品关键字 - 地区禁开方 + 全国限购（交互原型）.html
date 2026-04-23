@@ -1,0 +1,509 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>药品关键字 - 地区禁开方 + 全国限购（交互原型）</title>
+    <style>
+      :root {
+        --primary: #3b82f6;
+        --page-bg: #f7f9fc;
+        --text: #0f172a;
+        --muted: #64748b;
+        --border: #e5e7eb;
+        --danger: #ef4444;
+        --shadow: 0 10px 24px rgba(2, 6, 23, 0.08);
+        --radius: 12px;
+        --font: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI",
+          "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", Arial, sans-serif;
+      }
+      * { box-sizing: border-box; }
+      body { margin: 0; background: var(--page-bg); font-family: var(--font); color: var(--text); }
+      .wrap { max-width: 1100px; margin: 26px auto; padding: 0 18px 46px; }
+
+      /* Top bar (similar to screenshot) */
+      .topbar { display: flex; align-items: center; gap: 14px; padding: 6px 0 18px; }
+      .input {
+        height: 44px; border: 1px solid var(--border); border-radius: var(--radius);
+        padding: 0 14px; background: #fff; outline: none; min-width: 320px; flex: 1 1 auto;
+      }
+      .input:focus { border-color: rgba(59, 130, 246, 0.55); box-shadow: 0 0 0 4px rgba(59, 130, 246, 0.15); }
+      .btn {
+        height: 44px; padding: 0 18px; border-radius: var(--radius);
+        border: 1px solid var(--primary); background: var(--primary); color: #fff;
+        font-weight: 700; cursor: pointer; transition: transform 0.08s ease, box-shadow 0.15s ease, background 0.15s ease;
+        user-select: none;
+      }
+      .btn:hover { background: #2563eb; box-shadow: 0 10px 22px rgba(2, 6, 23, 0.10); transform: translateY(-1px); }
+      .btn:active { transform: translateY(0); box-shadow: none; }
+      .btn.secondary { background: #fff; color: var(--primary); border-color: rgba(59, 130, 246, 0.35); }
+      .btn.secondary:hover { background: rgba(59, 130, 246, 0.06); }
+      .btn.small { height: 40px; padding: 0 14px; }
+
+      /* Table */
+      .card { background: #fff; border: 1px solid var(--border); border-radius: 14px; box-shadow: var(--shadow); }
+      table { width: 100%; border-collapse: separate; border-spacing: 0; }
+      thead th {
+        text-align: left; color: var(--muted); font-size: 13px; font-weight: 800;
+        padding: 16px 16px; border-bottom: 1px solid var(--border); background: #fff;
+      }
+      tbody td { padding: 16px 16px; border-bottom: 1px solid var(--border); font-size: 14px; vertical-align: middle; }
+      tbody tr:last-child td { border-bottom: none; }
+      .op a { color: var(--primary); text-decoration: none; font-weight: 700; margin-right: 14px; cursor: pointer; }
+      .op a.danger { color: var(--danger); }
+      .muted { color: var(--muted); }
+      .footer {
+        display: flex; align-items: center; justify-content: space-between;
+        padding: 14px 16px; border-top: 1px solid var(--border); color: var(--muted); font-size: 13px;
+      }
+
+      /* Tags */
+      .tag {
+        display: inline-flex; align-items: center; justify-content: center;
+        padding: 3px 10px; border-radius: 999px; font-size: 12px; font-weight: 900; white-space: nowrap;
+        border: 1px solid transparent;
+      }
+      .tag.ban { background: #fee2e2; color: #b91c1c; border-color: #fecaca; }
+      .tag.limit { background: #dbeafe; color: #1d4ed8; border-color: #bfdbfe; }
+
+      /* Modal */
+      .overlay {
+        position: fixed; inset: 0; background: rgba(15, 23, 42, 0.42);
+        display: none; align-items: center; justify-content: center; z-index: 30; padding: 18px;
+      }
+      .overlay.show { display: flex; }
+      .modal {
+        width: min(860px, 96vw); background: #fff; border-radius: 16px; border: 1px solid var(--border);
+        box-shadow: 0 18px 50px rgba(2, 6, 23, 0.22); overflow: hidden;
+      }
+      .modal-head {
+        display: flex; align-items: center; justify-content: space-between; padding: 14px 16px;
+        border-bottom: 1px solid var(--border);
+        background: linear-gradient(180deg, rgba(59, 130, 246, 0.08), rgba(255, 255, 255, 0));
+      }
+      .modal-title { font-weight: 900; letter-spacing: 0.2px; }
+      .close {
+        border: none; background: transparent; font-size: 22px; cursor: pointer;
+        padding: 6px 10px; border-radius: 10px;
+      }
+      .close:hover { background: rgba(15, 23, 42, 0.06); }
+      .modal-body { padding: 16px; }
+      .grid { display: grid; grid-template-columns: 1fr 1.2fr 1fr 1fr; gap: 12px; align-items: end; }
+      label { display: block; font-size: 12px; color: var(--muted); margin: 0 0 6px; }
+      .select, .ipt {
+        width: 100%; height: 42px; border: 1px solid var(--border); border-radius: 12px;
+        padding: 0 12px; background: #fff; outline: none;
+      }
+      .select:focus, .ipt:focus {
+        border-color: rgba(59, 130, 246, 0.55); box-shadow: 0 0 0 4px rgba(59, 130, 246, 0.15);
+      }
+      .help { margin-top: 10px; color: var(--muted); font-size: 12px; line-height: 1.55; }
+      .preview {
+        margin-top: 14px; padding: 12px; border-radius: 12px; border: 1px dashed #cbd5e1;
+        background: #fbfdff; font-size: 13px;
+      }
+      .modal-foot { display: flex; justify-content: flex-end; gap: 10px; padding: 14px 16px; border-top: 1px solid var(--border); }
+      .btn.danger { background: #fff; color: var(--danger); border-color: rgba(239, 68, 68, 0.35); }
+      .btn.danger:hover { background: rgba(239, 68, 68, 0.06); box-shadow: none; transform: translateY(0); }
+
+      /* Toast */
+      .toast {
+        position: fixed; left: 50%; bottom: 18px; transform: translateX(-50%);
+        background: #0b1220; color: #fff; padding: 10px 12px; border-radius: 12px;
+        box-shadow: 0 14px 40px rgba(0, 0, 0, 0.25); display: none; z-index: 40; font-size: 13px;
+      }
+      .toast.show { display: block; }
+
+      @media (max-width: 900px) { .grid { grid-template-columns: 1fr 1fr; } }
+    </style>
+  </head>
+  <body>
+    <div class="wrap">
+      <div class="topbar">
+        <input id="keyword" class="input" placeholder="关键词（药品关键字/地区/类型）" />
+        <button id="btnSearch" class="btn">查询</button>
+        <button id="btnAdd" class="btn">新增</button>
+      </div>
+
+      <div class="card">
+        <table aria-label="规则表">
+          <thead>
+            <tr>
+              <th style="width: 120px;">限制类型</th>
+              <th style="width: 220px;">药品关键字</th>
+              <th>限制地区（省 / 市 / 区 / 全国）</th>
+              <th style="width: 140px;">限制条件</th>
+              <th style="width: 190px;">创建时间</th>
+              <th style="width: 140px;">操作</th>
+            </tr>
+          </thead>
+          <tbody id="tbody"></tbody>
+        </table>
+        <div class="footer">
+          <div id="count">共 0 条</div>
+          <div class="muted">（交互原型：药品字段为“关键字”，限购数量可编辑，默认单位：天）</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Modal -->
+    <div id="overlay" class="overlay" role="dialog" aria-modal="true">
+      <div class="modal">
+        <div class="modal-head">
+          <div class="modal-title" id="modalTitle">新增规则</div>
+          <button class="close" id="btnClose" title="关闭">×</button>
+        </div>
+        <div class="modal-body">
+          <div class="grid">
+            <div>
+              <label>限制类型 *</label>
+              <select id="type" class="select">
+                <option value="BAN">禁开方（按省/市/区）</option>
+                <option value="LIMIT">限购（全国）</option>
+              </select>
+            </div>
+            <div>
+              <label>药品关键字 *</label>
+              <input id="drugKeyword" class="ipt" placeholder="例如：白蛋白 / 球蛋白 / 其他关键字" />
+            </div>
+            <div id="provBox">
+              <label>省 *</label>
+              <select id="prov" class="select"></select>
+            </div>
+            <div id="cityBox">
+              <label>市（可选：不选=整省）</label>
+              <select id="city" class="select"></select>
+            </div>
+            <div id="distBox" style="grid-column: 4 / 5;">
+              <label>区（可选：不选=整市）</label>
+              <select id="dist" class="select"></select>
+            </div>
+            <div id="limitBox" style="display:none; grid-column: 3 / 5;">
+              <label>限购数量（/天） *</label>
+              <input id="limitCount" class="ipt" inputmode="numeric" placeholder="例如：5" />
+            </div>
+          </div>
+
+          <div class="preview" id="preview"></div>
+          <div class="help" id="helpText"></div>
+        </div>
+        <div class="modal-foot">
+          <button class="btn small secondary" id="btnCancel">取消</button>
+          <button class="btn small danger" id="btnDelete" style="display:none;">删除</button>
+          <button class="btn small" id="btnSave">保存</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="toast" id="toast"></div>
+
+    <script>
+      function uuidv4() {
+        if (typeof crypto !== "undefined" && crypto.randomUUID) return crypto.randomUUID();
+        return "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g, (c) => {
+          const r = (Math.random() * 16) | 0;
+          const v = c === "x" ? r : (r & 0x3) | 0x8;
+          return v.toString(16);
+        });
+      }
+
+      // Minimal region tree (demo)
+      const REGION = {
+        "四川省": { "成都市": ["锦江区", "武侯区", "高新区"], "绵阳市": ["涪城区", "游仙区"] },
+        "北京市": { "北京市": ["海淀区", "朝阳区", "西城区"] },
+        "上海市": { "上海市": ["浦东新区", "徐汇区"] }
+      };
+
+      const TYPE_NAME = { BAN: "禁开方", LIMIT: "限购" };
+
+      // Rules in-memory
+      // NOTE: LIMIT is nationwide, BAN is region-specific
+      let rules = [
+        // 成都禁开方（关键字）
+        { id: uuidv4(), type: "BAN", drugKeyword: "白蛋白", prov: "四川省", city: "成都市", dist: "", limitCount: null, createdAt: "2026-04-22 18:10:00" },
+        { id: uuidv4(), type: "BAN", drugKeyword: "球蛋白", prov: "四川省", city: "成都市", dist: "", limitCount: null, createdAt: "2026-04-22 18:10:10" },
+        // 全国限购 5/天（关键字）
+        { id: uuidv4(), type: "LIMIT", drugKeyword: "白蛋白", prov: "", city: "", dist: "", limitCount: 5, createdAt: "2025-08-22 02:41:38" },
+        { id: uuidv4(), type: "LIMIT", drugKeyword: "球蛋白", prov: "", city: "", dist: "", limitCount: 5, createdAt: "2025-08-22 02:41:29" }
+      ];
+
+      // Refs
+      const $ = (s) => document.querySelector(s);
+      const tbody = $("#tbody");
+      const count = $("#count");
+      const toastEl = $("#toast");
+      const overlay = $("#overlay");
+
+      const typeSel = $("#type");
+      const drugKeywordIpt = $("#drugKeyword");
+      const provSel = $("#prov");
+      const citySel = $("#city");
+      const distSel = $("#dist");
+      const limitCountIpt = $("#limitCount");
+
+      const provBox = $("#provBox");
+      const cityBox = $("#cityBox");
+      const distBox = $("#distBox");
+      const limitBox = $("#limitBox");
+
+      const preview = $("#preview");
+      const helpText = $("#helpText");
+      const modalTitle = $("#modalTitle");
+      const btnDelete = $("#btnDelete");
+
+      let editingId = null;
+
+      function toast(msg) {
+        toastEl.textContent = msg;
+        toastEl.classList.add("show");
+        clearTimeout(toast._t);
+        toast._t = setTimeout(() => toastEl.classList.remove("show"), 2200);
+      }
+
+      function renderProvinceOptions() {
+        const provs = Object.keys(REGION);
+        provSel.innerHTML = provs.map((p) => `<option value="${p}">${p}</option>`).join("");
+      }
+      function renderCityOptions() {
+        const prov = provSel.value;
+        const cities = Object.keys(REGION[prov] || {});
+        citySel.innerHTML = `<option value="">（不选）</option>` + cities.map((c) => `<option value="${c}">${c}</option>`).join("");
+      }
+      function renderDistOptions() {
+        const prov = provSel.value;
+        const city = citySel.value;
+        const dists = city ? (REGION[prov]?.[city] || []) : [];
+        distSel.innerHTML = `<option value="">（不选）</option>` + dists.map((d) => `<option value="${d}">${d}</option>`).join("");
+        distSel.disabled = !city;
+        if (!city) distSel.value = "";
+      }
+
+      function regionText(rule) {
+        if (rule.type === "LIMIT") return "全国";
+        if (!rule.city) return `${rule.prov}`;
+        if (!rule.dist) return `${rule.prov} - ${rule.city}`;
+        return `${rule.prov} - ${rule.city} - ${rule.dist}`;
+      }
+
+      function condText(rule) {
+        if (rule.type !== "LIMIT") return "—";
+        const n = rule.limitCount ?? 0;
+        return `${n}/天`;
+      }
+
+      function keywordMatch(rule, kw) {
+        if (!kw) return true;
+        const t = `${TYPE_NAME[rule.type]} ${rule.drugKeyword} ${regionText(rule)} ${condText(rule)}`.toLowerCase();
+        return t.includes(kw.toLowerCase());
+      }
+
+      function renderTable() {
+        const kw = $("#keyword").value.trim();
+        const data = rules.filter((r) => keywordMatch(r, kw));
+        tbody.innerHTML = "";
+        for (const r of data) {
+          const tag = r.type === "BAN"
+            ? `<span class="tag ban">${TYPE_NAME[r.type]}</span>`
+            : `<span class="tag limit">${TYPE_NAME[r.type]}</span>`;
+          const tr = document.createElement("tr");
+          tr.innerHTML = `
+            <td>${tag}</td>
+            <td>${escapeHtml(r.drugKeyword)}</td>
+            <td>${escapeHtml(regionText(r))}</td>
+            <td>${escapeHtml(condText(r))}</td>
+            <td class="muted">${escapeHtml(r.createdAt)}</td>
+            <td class="op">
+              <a data-op="edit" data-id="${r.id}">编辑</a>
+              <a class="danger" data-op="del" data-id="${r.id}">删除</a>
+            </td>
+          `;
+          tbody.appendChild(tr);
+        }
+        count.textContent = `共 ${data.length} 条`;
+      }
+
+      function escapeHtml(str) {
+        return (str ?? "").toString()
+          .replaceAll("&", "&amp;")
+          .replaceAll("<", "&lt;")
+          .replaceAll(">", "&gt;")
+          .replaceAll('"', "&quot;")
+          .replaceAll("'", "&#039;");
+      }
+
+      function setModeUI() {
+        const type = typeSel.value;
+        const isBan = type === "BAN";
+        provBox.style.display = isBan ? "block" : "none";
+        cityBox.style.display = isBan ? "block" : "none";
+        distBox.style.display = isBan ? "block" : "none";
+        limitBox.style.display = isBan ? "none" : "block";
+
+        if (!isBan) {
+          helpText.innerHTML = `规则解释：<b>限购（全国）</b>对“其他地区可开方”生效；被禁开方地区仍按禁开方优先生效。<br/>单位固定为“天”，仅编辑数量。`;
+          if (!limitCountIpt.value) limitCountIpt.value = "5";
+        } else {
+          helpText.innerHTML = `规则解释：<b>未选择“市”</b>表示整省禁开方；选择到<b>市</b>表示该市禁开方；选择到<b>区</b>表示该区禁开方。`;
+        }
+        updatePreview();
+      }
+
+      function updatePreview() {
+        const type = typeSel.value;
+        const kw = (drugKeywordIpt.value || "").trim() || "（未填写关键字）";
+        if (type === "LIMIT") {
+          const n = (limitCountIpt.value || "").trim() || "5";
+          preview.innerHTML =
+            `<span class="tag limit">${TYPE_NAME[type]}</span> 关键字：<b>${escapeHtml(kw)}</b> ｜ 地区：<b>全国</b> ｜ 条件：<b>${escapeHtml(n)}/天</b>`;
+          return;
+        }
+        const prov = provSel.value;
+        const city = citySel.value;
+        const dist = distSel.value;
+        const region = !city ? `${prov}` : (!dist ? `${prov} - ${city}` : `${prov} - ${city} - ${dist}`);
+        preview.innerHTML =
+          `<span class="tag ban">${TYPE_NAME[type]}</span> 关键字：<b>${escapeHtml(kw)}</b> ｜ 地区：<b>${escapeHtml(region)}</b>`;
+      }
+
+      function openModal(mode, rule) {
+        overlay.classList.add("show");
+        editingId = rule?.id || null;
+        modalTitle.textContent = mode === "edit" ? "编辑规则" : "新增规则";
+        btnDelete.style.display = mode === "edit" ? "inline-flex" : "none";
+
+        typeSel.value = rule?.type || "BAN";
+        drugKeywordIpt.value = rule?.drugKeyword || "";
+
+        // init region inputs
+        renderProvinceOptions();
+        provSel.value = rule?.prov || Object.keys(REGION)[0];
+        renderCityOptions();
+        citySel.value = rule?.city || "";
+        renderDistOptions();
+        distSel.value = rule?.dist || "";
+
+        limitCountIpt.value = rule?.limitCount != null ? String(rule.limitCount) : "";
+
+        setModeUI();
+      }
+      function closeModal() { overlay.classList.remove("show"); }
+
+      function sanitizeKeyword(v) {
+        return (v ?? "").toString().trim().replace(/\s+/g, " ");
+      }
+
+      function parsePositiveInt(v) {
+        const n = Number(String(v ?? "").trim());
+        if (!Number.isFinite(n)) return null;
+        const i = Math.floor(n);
+        if (i < 1 || i > 999) return null;
+        return i;
+      }
+
+      function isDuplicate(payload) {
+        // Duplicate definition:
+        // - LIMIT: keyword + type(LIMIT) nationwide unique
+        // - BAN: keyword + same region unique
+        return rules.some((r) => {
+          if (editingId && r.id === editingId) return false;
+          if (payload.type === "LIMIT") {
+            return r.type === "LIMIT" && r.drugKeyword.toLowerCase() === payload.drugKeyword.toLowerCase();
+          }
+          return r.type === "BAN" &&
+            r.drugKeyword.toLowerCase() === payload.drugKeyword.toLowerCase() &&
+            r.prov === payload.prov &&
+            (r.city || "") === (payload.city || "") &&
+            (r.dist || "") === (payload.dist || "");
+        });
+      }
+
+      function saveRule() {
+        const payload = { type: typeSel.value };
+        payload.drugKeyword = sanitizeKeyword(drugKeywordIpt.value);
+        if (!payload.drugKeyword) return toast("请填写药品关键字");
+        if (payload.drugKeyword.length > 50) return toast("药品关键字最多50个字符");
+
+        if (payload.type === "LIMIT") {
+          const n = parsePositiveInt(limitCountIpt.value);
+          if (n == null) return toast("限购数量需为 1~999 的整数");
+          payload.limitCount = n;
+          payload.prov = ""; payload.city = ""; payload.dist = "";
+        } else {
+          payload.prov = provSel.value;
+          payload.city = citySel.value;
+          payload.dist = distSel.value;
+          payload.limitCount = null;
+          if (!payload.prov) return toast("请选择省");
+        }
+
+        if (isDuplicate(payload)) return toast("该规则已存在（同关键字+同类型/同地区）");
+
+        if (editingId) {
+          rules = rules.map((r) => (r.id === editingId ? { ...r, ...payload } : r));
+          toast("已更新");
+        } else {
+          rules.unshift({
+            id: uuidv4(),
+            ...payload,
+            createdAt: new Date().toISOString().slice(0, 19).replace("T", " ")
+          });
+          toast("已新增");
+        }
+        closeModal();
+        renderTable();
+      }
+
+      function deleteRuleById(id) {
+        const r = rules.find((x) => x.id === id);
+        if (!r) return;
+        const ok = confirm(
+          `确认删除该规则？\n类型：${TYPE_NAME[r.type]}\n关键字：${r.drugKeyword}\n地区：${regionText(r)}\n条件：${condText(r)}`
+        );
+        if (!ok) return;
+        rules = rules.filter((x) => x.id !== id);
+        toast("已删除");
+        closeModal();
+        renderTable();
+      }
+
+      function init() {
+        renderProvinceOptions();
+        renderCityOptions();
+        renderDistOptions();
+        setModeUI();
+        renderTable();
+
+        $("#btnSearch").addEventListener("click", renderTable);
+        $("#keyword").addEventListener("keydown", (e) => { if (e.key === "Enter") renderTable(); });
+        $("#btnAdd").addEventListener("click", () => openModal("add"));
+        $("#btnClose").addEventListener("click", closeModal);
+        $("#btnCancel").addEventListener("click", closeModal);
+        overlay.addEventListener("click", (e) => { if (e.target === overlay) closeModal(); });
+
+        typeSel.addEventListener("change", setModeUI);
+        drugKeywordIpt.addEventListener("input", updatePreview);
+        limitCountIpt.addEventListener("input", updatePreview);
+
+        provSel.addEventListener("change", () => { renderCityOptions(); renderDistOptions(); updatePreview(); });
+        citySel.addEventListener("change", () => { renderDistOptions(); updatePreview(); });
+        distSel.addEventListener("change", updatePreview);
+
+        $("#btnSave").addEventListener("click", saveRule);
+        btnDelete.addEventListener("click", () => { if (editingId) deleteRuleById(editingId); });
+
+        tbody.addEventListener("click", (e) => {
+          const a = e.target.closest("a[data-op]");
+          if (!a) return;
+          const id = a.dataset.id;
+          const op = a.dataset.op;
+          const r = rules.find((x) => x.id === id);
+          if (op === "edit" && r) openModal("edit", r);
+          if (op === "del") deleteRuleById(id);
+        });
+      }
+
+      init();
+    </script>
+  </body>
+</html>
+
